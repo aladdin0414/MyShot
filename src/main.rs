@@ -27,6 +27,7 @@ use windows_sys::Win32::Graphics::Gdi::{
     RoundRect, SRCCOPY, ScreenToClient, SelectClipRgn, SelectObject, SetBkColor, SetBkMode,
     SetDIBits, SetTextColor, TRANSPARENT, TextOutW, UpdateWindow,
 };
+use windows_sys::Win32::Globalization::GetUserDefaultUILanguage;
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::System::Memory::SetProcessWorkingSetSizeEx;
 use windows_sys::Win32::System::Registry::{
@@ -88,6 +89,74 @@ static TRAY_HWND: AtomicIsize = AtomicIsize::new(0);
 static F1_DOWN: AtomicBool = AtomicBool::new(false);
 static IS_SELECTING: AtomicBool = AtomicBool::new(false);
 static REGISTER_OVERLAY_CLASS_ONCE: Once = Once::new();
+
+struct Strings {
+    menu_capture: &'static str,
+    menu_open_dir: &'static str,
+    menu_autostart: &'static str,
+    menu_exit: &'static str,
+    started_title: &'static str,
+    saved_title: &'static str,
+    saved_msg_prefix: &'static str,
+    partial_fail_title: &'static str,
+    clip_fail_prefix: &'static str,
+    save_fail_prefix: &'static str,
+    capture_fail_title: &'static str,
+    capture_err_title: &'static str,
+    autostart_title: &'static str,
+    autostart_on: &'static str,
+    autostart_off: &'static str,
+    setting_fail_title: &'static str,
+}
+
+const ZH_STRINGS: Strings = Strings {
+    menu_capture: "区域截屏 (F1)",
+    menu_open_dir: "打开保存目录",
+    menu_autostart: "开机自启动",
+    menu_exit: "退出",
+    started_title: "MyShot 已启动",
+    saved_title: "截屏完成",
+    saved_msg_prefix: "已复制到剪贴板并保存为",
+    partial_fail_title: "部分失败",
+    clip_fail_prefix: "已保存本地，但剪贴板失败",
+    save_fail_prefix: "已复制剪贴板，但保存失败",
+    capture_fail_title: "截屏失败",
+    capture_err_title: "截屏出错",
+    autostart_title: "开机自启动设置",
+    autostart_on: "已开启开机自启动",
+    autostart_off: "已关闭开机自启动",
+    setting_fail_title: "设置失败",
+};
+
+const EN_STRINGS: Strings = Strings {
+    menu_capture: "Capture Region (F1)",
+    menu_open_dir: "Open Save Folder",
+    menu_autostart: "Start with Windows",
+    menu_exit: "Exit",
+    started_title: "MyShot Started",
+    saved_title: "Screenshot Saved",
+    saved_msg_prefix: "Copied to clipboard & saved as",
+    partial_fail_title: "Partial Failure",
+    clip_fail_prefix: "Saved to disk, clipboard failed",
+    save_fail_prefix: "Copied to clipboard, save failed",
+    capture_fail_title: "Capture Failed",
+    capture_err_title: "Capture Error",
+    autostart_title: "Auto-Start",
+    autostart_on: "Start with Windows enabled",
+    autostart_off: "Start with Windows disabled",
+    setting_fail_title: "Setting Failed",
+};
+
+#[inline]
+fn tr() -> &'static Strings {
+    // Primary language ID 0x04 = LANG_CHINESE (Simplified & Traditional)
+    let lang_id = unsafe { GetUserDefaultUILanguage() };
+    if (lang_id & 0x03FF) == 0x04 {
+        &ZH_STRINGS
+    } else {
+        &EN_STRINGS
+    }
+}
 
 #[inline]
 fn trim_working_set() {
@@ -318,16 +387,17 @@ fn set_autostart(enabled: bool, custom_dir: Option<&Path>) -> Result<(), String>
 }
 
 fn show_tray_menu(hwnd: HWND) {
+    let s = tr();
     unsafe {
         let menu = CreatePopupMenu();
         if menu.is_null() {
             return;
         }
 
-        let item_capture = to_wide("区域截屏 (F1)");
-        let item_open = to_wide("打开保存目录");
-        let item_autostart = to_wide("开机自启动");
-        let item_exit = to_wide("退出");
+        let item_capture = to_wide(s.menu_capture);
+        let item_open = to_wide(s.menu_open_dir);
+        let item_autostart = to_wide(s.menu_autostart);
+        let item_exit = to_wide(s.menu_exit);
 
         let autostart_flags = MF_STRING
             | if is_autostart_enabled() {
@@ -2139,37 +2209,38 @@ fn handle_screenshot(tray_hwnd: HWND, save_dir: &Path) {
         let clip_res = copy_to_clipboard(&final_img);
         let save_res = save_to_dir(&final_img, save_dir);
 
+        let s = tr();
         match (clip_res, save_res) {
             (Ok(()), Ok(path)) => {
                 let file_name = path
                     .file_name()
-                    .and_then(|s| s.to_str())
-                    .unwrap_or("screenshot.png");
+                    .and_then(|n| n.to_str())
+                    .unwrap_or("MyShot.png");
                 show_tray_balloon(
                     tray_hwnd,
-                    "截屏完成",
+                    s.saved_title,
                     &format!(
-                        "{}x{} 已复制到剪贴板并保存为 {}",
-                        final_img.width, final_img.height, file_name
+                        "{}×{} {} {}",
+                        final_img.width, final_img.height, s.saved_msg_prefix, file_name
                     ),
                 );
             }
             (Err(e), Ok(_)) => {
                 show_tray_balloon(
                     tray_hwnd,
-                    "部分失败",
-                    &format!("已保存本地，但剪贴板失败: {e}"),
+                    s.partial_fail_title,
+                    &format!("{}: {e}", s.clip_fail_prefix),
                 );
             }
             (Ok(()), Err(e)) => {
                 show_tray_balloon(
                     tray_hwnd,
-                    "部分失败",
-                    &format!("已复制剪贴板，但保存失败: {e}"),
+                    s.partial_fail_title,
+                    &format!("{}: {e}", s.save_fail_prefix),
                 );
             }
             (Err(e1), Err(e2)) => {
-                show_tray_balloon(tray_hwnd, "截屏失败", &format!("{e1}; {e2}"));
+                show_tray_balloon(tray_hwnd, s.capture_fail_title, &format!("{e1}; {e2}"));
             }
         }
         Ok(())
@@ -2179,7 +2250,7 @@ fn handle_screenshot(tray_hwnd: HWND, save_dir: &Path) {
     trim_working_set();
 
     if let Err(err) = result {
-        show_tray_balloon(tray_hwnd, "截屏出错", &err);
+        show_tray_balloon(tray_hwnd, tr().capture_err_title, &err);
     }
 }
 
@@ -2226,18 +2297,19 @@ unsafe extern "system" fn tray_wnd_proc(
                         open_folder_in_explorer(&state.save_dir);
                     }
                     MENU_AUTOSTART => {
+                        let s = tr();
                         let target = !is_autostart_enabled();
                         match set_autostart(target, state.custom_dir.as_deref()) {
                             Ok(()) => {
                                 let msg = if target {
-                                    "已开启开机自启动"
+                                    s.autostart_on
                                 } else {
-                                    "已关闭开机自启动"
+                                    s.autostart_off
                                 };
-                                show_tray_balloon(hwnd, "开机自启动设置", msg);
+                                show_tray_balloon(hwnd, s.autostart_title, msg);
                             }
                             Err(e) => {
-                                show_tray_balloon(hwnd, "设置失败", &e);
+                                show_tray_balloon(hwnd, s.setting_fail_title, &e);
                             }
                         }
                     }
@@ -2368,7 +2440,7 @@ fn main() {
 
     show_tray_balloon(
         hwnd,
-        "MyShot 已启动",
+        tr().started_title,
         &format!("F1 | {}", app_state.save_dir.display()),
     );
 
