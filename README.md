@@ -1,35 +1,45 @@
+<p align="center">
+  <strong>English</strong> | <a href="README.zh-CN.md">简体中文</a>
+</p>
+
 # MyShot
 
-一个极致轻量的 Windows 区域截屏与标注工具，使用纯 Rust + Win32 原生 API 构建。
+An ultra-lightweight Windows region screenshot & annotation tool written in pure Rust + native Win32 API.
 
-- **极致体积**：Release 独立可执行文件约 **340 KB**
-- **超低内存**：后台托盘待机物理内存约 **2–3 MB**
-- **高分屏原生支持**：内置 `PerMonitorV2` DPI 清单与全界面自适应缩放（支持 Retina / 4K / 多显示器）
-- **无语言障碍界面**：截屏浮层采用全 SDF 亚像素抗锯齿矢量图标与纯数字尺寸；托盘菜单与系统通知按 Windows 系统语言自动切换中/英文
+- **Tiny Footprint**: ~344 KB standalone `.exe`, zero runtime dependencies
+- **Ultra-Low Memory**: ~2–3 MB idle physical RAM in the system tray
+- **Retina / High-DPI Native**: Embedded `PerMonitorV2` DPI manifest with full dynamic scaling (supports 4K / Retina / multi-monitor setups)
+- **Zero Language Barrier**: Pure SDF anti-aliased vector icon toolbar & numeric dimension badge; tray menu and notifications automatically follow your Windows UI language (English / Chinese)
 
-## 功能特性
+## Features
 
-- **全局快捷键 `F1`**：支持底层键盘钩子自动降级，即使 `F1` 被其他软件占用也可正常响应
-- **区域框选 + 丰富标注**：
-  - 矩形（默认）、椭圆、自由画笔、箭头、文字输入（完整支持中英文 IME 输入法）
-  - 4 种标注配色（红 / 黄 / 绿 / 蓝）
-  - 撤销（`Ctrl+Z` / `↶`）、取消（`ESC` / 鼠标右键 / `✕`）、确认（`Enter` / `✓`）
-- **一键双写**：确认后自动复制到 Windows 剪贴板，同时保存高清 PNG 到本地目录（默认 `%USERPROFILE%\Pictures\Screenshots`，也可通过启动参数指定目录）
-- **系统托盘常驻 & 开机自启**：无控制台黑框，支持单实例防多开，右键托盘图标可一键开启/关闭开机自启动或打开保存目录
+- **Global `F1` Hotkey**: Automatically falls back to a low-level keyboard hook (`WH_KEYBOARD_LL`) if `F1` is already occupied by another app
+- **Region Selection & Annotation**:
+  - **5 Tools**: Rectangle (default), Ellipse, Freehand Pen, Arrow, and Text (`T`, with full IME support)
+  - **4 Colors**: Red, Yellow, Green, Blue
+  - **Shortcuts**: Undo (`Ctrl+Z` / `↶`), Cancel (`ESC` / Right-click / `✕`), Confirm (`Enter` / `✓`)
+- **Clipboard + Auto-Save**: Copies directly to the Windows clipboard and saves a PNG to `%USERPROFILE%\Pictures\Screenshots` (or any custom directory passed via CLI argument)
+- **System Tray & Auto-Start**: Silent background tray icon (no console window), single-instance guard, right-click menu to toggle **Start with Windows** or open the save folder
 
-## 编译与运行
+## Download & Usage
+
+Download `MyShot.exe` from [Releases](https://github.com/aladdin0414/MyShot/releases) and double-click to run — no installation required.
 
 ```powershell
-# 编译优化后的 Release 独立版（生成 target\release\MyShot.exe）
+# Run with default save folder (%USERPROFILE%\Pictures\Screenshots)
+.\MyShot.exe
+
+# Run with a custom save folder
+.\MyShot.exe D:\Screenshots
+```
+
+## Build from Source
+
+```powershell
 cargo build --release
-
-# 使用默认保存目录运行
-.\target\release\MyShot.exe
-
-# 指定自定义保存目录运行
-.\target\release\MyShot.exe D:\Screenshots
+# Output: target\release\MyShot.exe
 ```
 
 ## License
 
-MIT
+[MIT](LICENSE)
